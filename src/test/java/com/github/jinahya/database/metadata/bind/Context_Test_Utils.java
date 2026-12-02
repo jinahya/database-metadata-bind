@@ -29,7 +29,6 @@ import java.util.Locale;
 import java.util.Objects;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 
 /**
  * An abstract test class for in-memory databases.
@@ -65,6 +64,29 @@ final class Context_Test_Utils {
         return normalized.isBlank() ? "unknown" : normalized;
     }
 
+    /**
+     * Logs a warning when the specified {@code DATA_TYPE} value is not a constant of {@link JDBCType}.
+     * <p>
+     * A vendor-specific type code is a driver deviation, not a defect of this library, so it must not fail a test. The
+     * set of {@link JDBCType} constants also depends on the running JDK; e.g., {@code DECFLOAT} ({@code 2015}) and
+     * {@code JSON} ({@code 2016}) exist only since JDBC 4.5 (JDK 26).
+     *
+     * @param name     a name of the metadata method, for the log message.
+     * @param value    the bound value, for the log message.
+     * @param dataType the {@code DATA_TYPE} value to check; may be {@code null} when the driver omitted the column.
+     */
+    private static void warnUnlessJdbcType(final String name, final Object value, final Integer dataType) {
+        if (dataType == null) {
+            log.warn("{}: DATA_TYPE is null; {}", name, value);
+            return;
+        }
+        try {
+            JDBCType.valueOf(dataType);
+        } catch (final IllegalArgumentException iae) {
+            log.warn("{}: DATA_TYPE {} is not a java.sql.JDBCType constant on this JDK; {}", name, dataType, value);
+        }
+    }
+
     // ----------------------------------------------------------------------------------------------- bestRowIdentifier
     private static void bestRowIdentifier(final Context context, final List<? extends BestRowIdentifier> values)
             throws SQLException {
@@ -86,7 +108,7 @@ final class Context_Test_Utils {
             final var scope = value.getScope();
 //            assertDoesNotThrow(() -> BestRowIdentifier.Scope.valueOfFieldValue(scope));
             assertThat(value.getColumnName()).isNotNull();
-            assertDoesNotThrow(() -> JDBCType.valueOf(value.getDataType()));
+            warnUnlessJdbcType("bestRowIdentifier", value, value.getDataType());
             assertThat(value.getTypeName()).isNotNull();
             final int pseudoColumn = value.getPseudoColumn();
 //            assertDoesNotThrow(() -> BestRowIdentifier.PseudoColumn.valueOfFieldValue(pseudoColumn));
@@ -566,7 +588,7 @@ final class Context_Test_Utils {
 
     private static void versionColumn(final Context context, final VersionColumn value) throws SQLException {
         MetadataType_Test_Utils.verify(value);
-        assertDoesNotThrow(() -> JDBCType.valueOf(value.getDataType()));
+        warnUnlessJdbcType("versionColumn", value, value.getDataType());
 //        assertDoesNotThrow(() -> VersionColumn.PseudoColumn.valueOfFieldValue(versionColumn.getPseudoColumn()));
     }
 
